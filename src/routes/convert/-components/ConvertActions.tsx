@@ -8,13 +8,15 @@ import {
   getFileExtension,
   hasTransparency,
 } from '@/lib/image-converter'
-import { createZip, downloadBlob } from '@/lib/zip-utils'
+import { deliverResults } from '@/lib/workspace'
+import type { ApplyResult } from '@/lib/workspace'
 
 interface ConvertActionsProps {
   images: Array<ImageFile>
   globalFormat: string
   backgroundColor?: string
   onClear: () => void
+  onApply?: (results: Array<ApplyResult>) => void | Promise<void>
 }
 
 export function ConvertActions({
@@ -22,6 +24,7 @@ export function ConvertActions({
   globalFormat,
   backgroundColor,
   onClear,
+  onApply,
 }: ConvertActionsProps) {
   const [isConverting, setIsConverting] = useState(false)
 
@@ -31,7 +34,7 @@ export function ConvertActions({
     setIsConverting(true)
 
     try {
-      const convertedFiles: Array<{ name: string; blob: Blob }> = []
+      const convertedFiles: Array<ApplyResult> = []
 
       for (const image of images) {
         const targetFormat = image.outputFormat ?? globalFormat
@@ -64,19 +67,14 @@ export function ConvertActions({
           image.file.name,
           targetFormat === 'jpeg' ? 'jpg' : targetFormat,
         )
-        convertedFiles.push({ name: newFilename, blob })
+        convertedFiles.push({ id: image.id, name: newFilename, blob })
       }
 
-      if (convertedFiles.length === 1) {
-        // Single file download
-        downloadBlob(convertedFiles[0].blob, convertedFiles[0].name)
-      } else {
-        // Multiple files - create ZIP
-        const zipBlob = await createZip(convertedFiles)
-        downloadBlob(zipBlob, 'converted-images.zip')
-      }
-
-      onClear()
+      await deliverResults(convertedFiles, {
+        zipName: 'converted-images.zip',
+        onApply,
+        onClear,
+      })
     } catch (error) {
       console.error('Conversion error:', error)
       alert('An error occurred during conversion. Please try again.')
@@ -101,19 +99,21 @@ export function ConvertActions({
         ) : (
           <>
             <Download className="mr-2 size-4" />
-            Convert & Download{' '}
-            {images.length > 1 ? `(${images.length} files)` : ''}
+            {onApply ? 'Apply' : 'Convert & Download'}{' '}
+            {!onApply && images.length > 1 ? `(${images.length} files)` : ''}
           </>
         )}
       </Button>
-      <Button
-        onClick={onClear}
-        variant="outline"
-        size="lg"
-        disabled={isConverting || images.length === 0}
-      >
-        Clear
-      </Button>
+      {onApply ? null : (
+        <Button
+          onClick={onClear}
+          variant="outline"
+          size="lg"
+          disabled={isConverting || images.length === 0}
+        >
+          Clear
+        </Button>
+      )}
     </div>
   )
 }

@@ -15,6 +15,7 @@ import { Route as TransformIndexRouteImport } from './routes/transform/index'
 import { Route as SpotlightIndexRouteImport } from './routes/spotlight/index'
 import { Route as RemoveIndexRouteImport } from './routes/remove/index'
 import { Route as ReduceIndexRouteImport } from './routes/reduce/index'
+import { Route as RedactIndexRouteImport } from './routes/redact/index'
 import { Route as PosterIndexRouteImport } from './routes/poster/index'
 import { Route as CropIndexRouteImport } from './routes/crop/index'
 import { Route as ConvertIndexRouteImport } from './routes/convert/index'
@@ -49,6 +50,11 @@ const ReduceIndexRoute = ReduceIndexRouteImport.update({
   path: '/reduce/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RedactIndexRoute = RedactIndexRouteImport.update({
+  id: '/redact/',
+  path: '/redact/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PosterIndexRoute = PosterIndexRouteImport.update({
   id: '/poster/',
   path: '/poster/',
@@ -71,6 +77,7 @@ export interface FileRoutesByFullPath {
   '/convert': typeof ConvertIndexRoute
   '/crop': typeof CropIndexRoute
   '/poster': typeof PosterIndexRoute
+  '/redact': typeof RedactIndexRoute
   '/reduce': typeof ReduceIndexRoute
   '/remove': typeof RemoveIndexRoute
   '/spotlight': typeof SpotlightIndexRoute
@@ -82,6 +89,7 @@ export interface FileRoutesByTo {
   '/convert': typeof ConvertIndexRoute
   '/crop': typeof CropIndexRoute
   '/poster': typeof PosterIndexRoute
+  '/redact': typeof RedactIndexRoute
   '/reduce': typeof ReduceIndexRoute
   '/remove': typeof RemoveIndexRoute
   '/spotlight': typeof SpotlightIndexRoute
@@ -94,6 +102,7 @@ export interface FileRoutesById {
   '/convert/': typeof ConvertIndexRoute
   '/crop/': typeof CropIndexRoute
   '/poster/': typeof PosterIndexRoute
+  '/redact/': typeof RedactIndexRoute
   '/reduce/': typeof ReduceIndexRoute
   '/remove/': typeof RemoveIndexRoute
   '/spotlight/': typeof SpotlightIndexRoute
@@ -107,6 +116,7 @@ export interface FileRouteTypes {
     | '/convert'
     | '/crop'
     | '/poster'
+    | '/redact'
     | '/reduce'
     | '/remove'
     | '/spotlight'
@@ -118,6 +128,7 @@ export interface FileRouteTypes {
     | '/convert'
     | '/crop'
     | '/poster'
+    | '/redact'
     | '/reduce'
     | '/remove'
     | '/spotlight'
@@ -129,6 +140,7 @@ export interface FileRouteTypes {
     | '/convert/'
     | '/crop/'
     | '/poster/'
+    | '/redact/'
     | '/reduce/'
     | '/remove/'
     | '/spotlight/'
@@ -141,6 +153,7 @@ export interface RootRouteChildren {
   ConvertIndexRoute: typeof ConvertIndexRoute
   CropIndexRoute: typeof CropIndexRoute
   PosterIndexRoute: typeof PosterIndexRoute
+  RedactIndexRoute: typeof RedactIndexRoute
   ReduceIndexRoute: typeof ReduceIndexRoute
   RemoveIndexRoute: typeof RemoveIndexRoute
   SpotlightIndexRoute: typeof SpotlightIndexRoute
@@ -191,6 +204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReduceIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/redact/': {
+      id: '/redact/'
+      path: '/redact'
+      fullPath: '/redact'
+      preLoaderRoute: typeof RedactIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/poster/': {
       id: '/poster/'
       path: '/poster'
@@ -221,6 +241,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConvertIndexRoute: ConvertIndexRoute,
   CropIndexRoute: CropIndexRoute,
   PosterIndexRoute: PosterIndexRoute,
+  RedactIndexRoute: RedactIndexRoute,
   ReduceIndexRoute: ReduceIndexRoute,
   RemoveIndexRoute: RemoveIndexRoute,
   SpotlightIndexRoute: SpotlightIndexRoute,

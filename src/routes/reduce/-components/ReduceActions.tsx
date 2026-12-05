@@ -4,7 +4,8 @@ import type { ImageFile } from '@/components/ImagePreview'
 import { Button } from '@/components/ui/button'
 import { reduceImage } from '@/lib/image-reducer'
 import { changeFileExtension } from '@/lib/image-converter'
-import { createZip, downloadBlob } from '@/lib/zip-utils'
+import { deliverResults } from '@/lib/workspace'
+import type { ApplyResult } from '@/lib/workspace'
 
 interface ReduceActionsProps {
   images: Array<ImageFile>
@@ -12,6 +13,7 @@ interface ReduceActionsProps {
   reduceWidth: number | null
   reduceHeight: number | null
   onClear: () => void
+  onApply?: (results: Array<ApplyResult>) => void | Promise<void>
 }
 
 export function ReduceActions({
@@ -20,6 +22,7 @@ export function ReduceActions({
   reduceWidth,
   reduceHeight,
   onClear,
+  onApply,
 }: ReduceActionsProps) {
   const [isReducing, setIsReducing] = useState(false)
 
@@ -40,7 +43,7 @@ export function ReduceActions({
     setIsReducing(true)
 
     try {
-      const processedFiles: Array<{ name: string; blob: Blob }> = []
+      const processedFiles: Array<ApplyResult> = []
 
       for (const image of images) {
         const blob = await reduceImage(
@@ -50,19 +53,14 @@ export function ReduceActions({
           reduceHeight,
         )
         const newFilename = changeFileExtension(image.file.name, outputFormat)
-        processedFiles.push({ name: newFilename, blob })
+        processedFiles.push({ id: image.id, name: newFilename, blob })
       }
 
-      if (processedFiles.length === 1) {
-        // Single file download
-        downloadBlob(processedFiles[0].blob, processedFiles[0].name)
-      } else {
-        // Multiple files - create ZIP
-        const zipBlob = await createZip(processedFiles)
-        downloadBlob(zipBlob, 'reduced-images.zip')
-      }
-
-      onClear()
+      await deliverResults(processedFiles, {
+        zipName: 'reduced-images.zip',
+        onApply,
+        onClear,
+      })
     } catch (error) {
       console.error('Reduction error:', error)
       alert('An error occurred during reduction. Please try again.')
@@ -93,19 +91,21 @@ export function ReduceActions({
         ) : (
           <>
             <Download className="mr-2 size-4" />
-            Reduce & Download{' '}
-            {images.length > 1 ? `(${images.length} files)` : ''}
+            {onApply ? 'Apply' : 'Reduce & Download'}{' '}
+            {!onApply && images.length > 1 ? `(${images.length} files)` : ''}
           </>
         )}
       </Button>
-      <Button
-        onClick={onClear}
-        variant="outline"
-        size="lg"
-        disabled={isReducing || images.length === 0}
-      >
-        Clear
-      </Button>
+      {onApply ? null : (
+        <Button
+          onClick={onClear}
+          variant="outline"
+          size="lg"
+          disabled={isReducing || images.length === 0}
+        >
+          Clear
+        </Button>
+      )}
     </div>
   )
 }

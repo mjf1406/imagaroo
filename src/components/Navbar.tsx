@@ -5,6 +5,7 @@ import {
   LayoutGrid,
   Lightbulb,
   Minimize2,
+  ScanFace,
   Scissors,
   Sparkles,
 } from 'lucide-react'
@@ -88,6 +89,25 @@ export default function Navbar() {
         >
           <Eraser className="size-4" />
           <span className="hidden xl:inline">Remove BG</span>
+        </Link>
+
+        <Link
+          to="/redact"
+          className={cn(
+            'flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap',
+            'hover:bg-muted hover:text-foreground',
+            'text-muted-foreground',
+          )}
+          activeProps={{
+            className: cn(
+              'flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap',
+              'border-b-4 border-primary hover:bg-muted hover:text-foreground',
+              'text-foreground',
+            ),
+          }}
+        >
+          <ScanFace className="size-4" />
+          <span className="hidden xl:inline">Redact</span>
         </Link>
 
         <Link

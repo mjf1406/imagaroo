@@ -8,14 +8,16 @@ import type {
 import { Button } from '@/components/ui/button'
 import { removeBg } from '@/lib/image-remove-bg'
 import { changeFileExtension } from '@/lib/image-converter'
-import { createZip, downloadBlob } from '@/lib/zip-utils'
 import { formatProgress } from '@/lib/background-removal'
+import { deliverResults } from '@/lib/workspace'
+import type { ApplyResult } from '@/lib/workspace'
 
 interface RemoveActionsProps {
   images: Array<ImageFile>
   outputFormat: 'png' | 'webp'
   modelId: BackgroundRemovalModelId
   onClear: () => void
+  onApply?: (results: Array<ApplyResult>) => void | Promise<void>
 }
 
 export function RemoveActions({
@@ -23,6 +25,7 @@ export function RemoveActions({
   outputFormat,
   modelId,
   onClear,
+  onApply,
 }: RemoveActionsProps) {
   const [isRemoving, setIsRemoving] = useState(false)
   const [progressLabel, setProgressLabel] = useState<string | null>(null)
@@ -34,7 +37,7 @@ export function RemoveActions({
     setProgressLabel(null)
 
     try {
-      const processedFiles: Array<{ name: string; blob: Blob }> = []
+      const processedFiles: Array<ApplyResult> = []
 
       for (const [index, image] of images.entries()) {
         const blob = await removeBg(image.file, outputFormat, {
@@ -46,17 +49,14 @@ export function RemoveActions({
           },
         })
         const newFilename = changeFileExtension(image.file.name, outputFormat)
-        processedFiles.push({ name: newFilename, blob })
+        processedFiles.push({ id: image.id, name: newFilename, blob })
       }
 
-      if (processedFiles.length === 1) {
-        downloadBlob(processedFiles[0].blob, processedFiles[0].name)
-      } else {
-        const zipBlob = await createZip(processedFiles)
-        downloadBlob(zipBlob, 'removed-background-images.zip')
-      }
-
-      onClear()
+      await deliverResults(processedFiles, {
+        zipName: 'removed-background-images.zip',
+        onApply,
+        onClear,
+      })
     } catch (error) {
       console.error('Background removal error:', error)
       alert('An error occurred during background removal. Please try again.')
@@ -83,19 +83,21 @@ export function RemoveActions({
           ) : (
             <>
               <Download className="mr-2 size-4" />
-              Remove & Download{' '}
-              {images.length > 1 ? `(${images.length} files)` : ''}
+              {onApply ? 'Apply' : 'Remove & Download'}{' '}
+              {!onApply && images.length > 1 ? `(${images.length} files)` : ''}
             </>
           )}
         </Button>
-        <Button
-          onClick={onClear}
-          variant="outline"
-          size="lg"
-          disabled={isRemoving || images.length === 0}
-        >
-          Clear
-        </Button>
+        {onApply ? null : (
+          <Button
+            onClick={onClear}
+            variant="outline"
+            size="lg"
+            disabled={isRemoving || images.length === 0}
+          >
+            Clear
+          </Button>
+        )}
       </div>
       {progressLabel && (
         <p className="text-sm text-muted-foreground" aria-live="polite">

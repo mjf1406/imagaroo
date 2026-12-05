@@ -1,141 +1,187 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { FileUploadArea } from '../convert/-components/FileUploadArea'
-import { ImagePreviewGrid } from '../convert/-components/ImagePreviewGrid'
-import { OutputFormatSelector } from '../crop/-components/OutputFormatSelector'
-import { BackgroundRemovedPreview } from '../remove/-components/BackgroundRemovedPreview'
-import { ModelSelector } from '../remove/-components/ModelSelector'
-import { BackgroundRemovalAttribution } from '../remove/-components/BackgroundRemovalAttribution'
-import { useBackgroundRemovalSession } from '../remove/-components/useBackgroundRemovalSession'
-import { TransformPageHeader } from './-components/TransformPageHeader'
-import { ModeToggle } from './-components/ModeToggle'
-import { TransformActions } from './-components/TransformActions'
-import { ReduceControls } from './-components/ReduceControls'
-import type { ImageFile } from '@/components/ImagePreview'
 
-const SUPPORTED_FORMATS = ['webp', 'png', 'jpg', 'avif', 'ico']
+import { FileUploadArea } from '../convert/-components/FileUploadArea'
+import { ConvertPanel } from '../convert/-components/ConvertPanel'
+import { CropPanel } from '../crop/-components/CropPanel'
+import { PosterPanel } from '../poster/-components/PosterPanel'
+import { RedactPanel } from '../redact/-components/RedactPanel'
+import { ReducePanel } from '../reduce/-components/ReducePanel'
+import { RemovePanel } from '../remove/-components/RemovePanel'
+import { SpotlightPanel } from '../spotlight/-components/SpotlightPanel'
+import { LeaveToolDialog } from './-components/LeaveToolDialog'
+import { ToolTabs } from './-components/ToolTabs'
+import { TransformPageHeader } from './-components/TransformPageHeader'
+import { WorkspaceActions } from './-components/WorkspaceActions'
+import { WorkspaceImageStrip } from './-components/WorkspaceImageStrip'
+import type { ImageFile } from '@/components/ImagePreview'
+import type { ToolId } from '@/lib/tools'
+import {
+  commitWorkspace,
+  fileFromBlob,
+  initialWorkspaceState,
+  toImageFile,
+} from '@/lib/workspace'
+import type {
+  ApplyResult,
+  WorkspaceAction,
+  WorkspaceState,
+} from '@/lib/workspace'
 
 export const Route = createFileRoute('/transform/')({
   component: TransformImagePage,
 })
 
+type PendingLeave =
+  | { type: 'tab'; id: ToolId }
+  | { type: 'select'; id: string }
+  | null
+
 function TransformImagePage() {
-  const [images, setImages] = useState<Array<ImageFile>>([])
-  const [outputFormat, setOutputFormat] = useState<'png' | 'webp'>('webp')
-  const [crop, setCrop] = useState(true)
-  const [remove, setRemove] = useState(true)
-  const [reduce, setReduce] = useState(false)
-  const [reduceWidth, setReduceWidth] = useState<number | null>(null)
-  const [reduceHeight, setReduceHeight] = useState<number | null>(null)
-  const [dimensionsLinked, setDimensionsLinked] = useState(true)
-  const session = useBackgroundRemovalSession(images.length > 0 && remove)
+  const [workspace, setWorkspace] = useState<WorkspaceState>(
+    initialWorkspaceState,
+  )
+  const [tab, setTab] = useState<ToolId>('/convert')
+  const [dirty, setDirty] = useState(false)
+  const [pending, setPending] = useState<PendingLeave>(null)
+
+  const dispatch = useCallback((action: WorkspaceAction) => {
+    setWorkspace((current) => commitWorkspace(current, action))
+  }, [])
+
+  const handleDirty = useCallback((next: boolean) => {
+    setDirty(next)
+  }, [])
 
   const handleFilesAdded = (newImages: Array<ImageFile>) => {
-    setImages((prev) => [...prev, ...newImages])
+    dispatch({
+      type: 'add',
+      images: newImages.map((image) => ({
+        id: image.id,
+        file: image.file,
+        preview: image.preview,
+      })),
+    })
   }
 
-  const handleRemove = (id: string) => {
-    setImages((prev) => {
-      const image = prev.find((img) => img.id === id)
-      if (image) {
-        URL.revokeObjectURL(image.preview)
+  const handleApply = useCallback(async (results: Array<ApplyResult>) => {
+    const items = results.map((result) => ({
+      id: result.id,
+      file: fileFromBlob(result.blob, result.name),
+      preview: URL.createObjectURL(result.blob),
+    }))
+    setWorkspace((current) =>
+      commitWorkspace(current, { type: 'applyMany', items }),
+    )
+  }, [])
+
+  const handleReplaceImage = useCallback((file: File) => {
+    const preview = URL.createObjectURL(file)
+    setWorkspace((current) => {
+      const selected = current.images.find(
+        (image) => image.id === current.selectedId,
+      )
+      if (!selected) {
+        return commitWorkspace(current, {
+          type: 'add',
+          images: [
+            {
+              id: `${Date.now()}-${Math.random()}`,
+              file,
+              preview,
+            },
+          ],
+        })
       }
-      return prev.filter((img) => img.id !== id)
+      return commitWorkspace(current, {
+        type: 'apply',
+        id: selected.id,
+        file,
+        preview,
+      })
     })
+  }, [])
+
+  const requestTab = (id: ToolId) => {
+    if (id === tab) return
+    if (dirty) {
+      setPending({ type: 'tab', id })
+      return
+    }
+    setTab(id)
   }
 
-  const handleFormatChange = (_id: string, _format: string | null) => {
-    // Not used in transform page, but required by ImagePreviewGrid interface
-    // We keep it for compatibility but it won't affect the output
+  const requestSelect = (id: string) => {
+    if (id === workspace.selectedId) return
+    if (dirty) {
+      setPending({ type: 'select', id })
+      return
+    }
+    dispatch({ type: 'select', id })
   }
 
-  const handleClear = () => {
-    images.forEach((image) => {
-      URL.revokeObjectURL(image.preview)
-    })
-    setImages([])
+  const confirmLeave = () => {
+    if (!pending) return
+    setDirty(false)
+    if (pending.type === 'tab') setTab(pending.id)
+    else dispatch({ type: 'select', id: pending.id })
+    setPending(null)
   }
+
+  const imageFiles = workspace.images.map(toImageFile)
+  const panelProps = {
+    images: imageFiles,
+    selectedId: workspace.selectedId,
+    onFilesAdded: handleFilesAdded,
+    onRemove: (id: string) => dispatch({ type: 'remove', id }),
+    onFormatChange: (id: string, outputFormat: string | null) =>
+      dispatch({ type: 'setFormat', id, outputFormat }),
+    onClear: () => dispatch({ type: 'clear' }),
+    onApply: handleApply,
+    onReplaceImage: handleReplaceImage,
+    onDirtyChange: handleDirty,
+    hideUpload: true,
+  }
+  const singleKey = `${tab}:${workspace.selectedId ?? 'none'}`
 
   return (
     <div className="container mx-auto p-4 max-w-7xl">
       <TransformPageHeader />
-      <div className="flex flex-col md:flex-row gap-6">
-        <div className="flex-1">
-          <FileUploadArea onFilesAdded={handleFilesAdded} />
-        </div>
-        {(crop || remove || reduce) && images.length > 0 && (
-          <div className="md:w-80 md:shrink-0">
-            <BackgroundRemovedPreview
-              image={images[0]}
-              outputFormat={outputFormat}
-              modelId={session.modelId}
-              crop={crop}
-              remove={remove}
-            />
-          </div>
-        )}
-        <div className="md:w-80 md:shrink-0">
-          <div className="space-y-4">
-            <ModeToggle
-              crop={crop}
-              remove={remove}
-              reduce={reduce}
-              onCropChange={setCrop}
-              onRemoveChange={setRemove}
-              onReduceChange={setReduce}
-            />
-            <OutputFormatSelector<'png' | 'webp'>
-              value={outputFormat}
-              onChange={setOutputFormat}
-            />
-            {remove && (
-              <ModelSelector
-                value={session.modelId}
-                onChange={session.setModelId}
-                qualityAvailability={session.qualityAvailability}
-                capabilities={session.capabilities}
-                runtime={session.runtime}
-                progress={session.progress}
-                error={session.error}
-              />
-            )}
-            {reduce && (
-              <ReduceControls
-                images={images}
-                width={reduceWidth}
-                height={reduceHeight}
-                dimensionsLinked={dimensionsLinked}
-                onWidthChange={setReduceWidth}
-                onHeightChange={setReduceHeight}
-                onDimensionsLinkedChange={setDimensionsLinked}
-              />
-            )}
-            <TransformActions
-              images={images}
-              outputFormat={outputFormat}
-              modelId={session.modelId}
-              crop={crop}
-              remove={remove}
-              reduce={reduce}
-              reduceWidth={reduceWidth}
-              reduceHeight={reduceHeight}
-              onClear={handleClear}
-            />
-            {remove && <BackgroundRemovalAttribution />}
-          </div>
-        </div>
+      <div className="mb-6">
+        <ToolTabs value={tab} onChange={requestTab} />
       </div>
-      {images.length > 0 && (
-        <div className="mt-6">
-          <ImagePreviewGrid
-            images={images}
-            globalFormat={outputFormat}
-            onRemove={handleRemove}
-            onFormatChange={handleFormatChange}
-            supportedFormats={SUPPORTED_FORMATS}
-          />
-        </div>
+      <div className="mb-6">
+        <FileUploadArea onFilesAdded={handleFilesAdded} />
+      </div>
+      <div className="mb-6">
+        <WorkspaceImageStrip
+          images={workspace.images}
+          selectedId={workspace.selectedId}
+          onSelect={requestSelect}
+          onRemove={(id) => dispatch({ type: 'remove', id })}
+          onUndo={(id) => dispatch({ type: 'undo', id })}
+        />
+      </div>
+      {tab === '/convert' && <ConvertPanel {...panelProps} />}
+      {tab === '/crop' && <CropPanel key={singleKey} {...panelProps} />}
+      {tab === '/remove' && <RemovePanel {...panelProps} />}
+      {tab === '/redact' && <RedactPanel key={singleKey} {...panelProps} />}
+      {tab === '/reduce' && <ReducePanel {...panelProps} />}
+      {tab === '/spotlight' && (
+        <SpotlightPanel key={singleKey} {...panelProps} />
       )}
+      {tab === '/poster' && <PosterPanel key={singleKey} {...panelProps} />}
+      <div className="mt-6">
+        <WorkspaceActions
+          images={workspace.images}
+          onClear={() => dispatch({ type: 'clear' })}
+        />
+      </div>
+      <LeaveToolDialog
+        open={pending !== null}
+        onCancel={() => setPending(null)}
+        onConfirm={confirmLeave}
+      />
     </div>
   )
 }

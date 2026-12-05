@@ -1,10 +1,10 @@
 export function TransformPageHeader() {
   return (
     <div className="mb-6">
-      <h1 className="text-3xl font-bold mb-2">Transform Images</h1>
+      <h1 className="text-3xl font-bold mb-2">Transform</h1>
       <p className="text-muted-foreground">
-        Crop images, remove backgrounds with on-device models, and reduce size
-        in one tool.
+        Every image tool in one place. Apply a step, then run another on the
+        result.
       </p>
     </div>
   )

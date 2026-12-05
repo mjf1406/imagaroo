@@ -5,13 +5,15 @@ import type { CropOutputFormat } from '@/lib/image-cropper'
 import { Button } from '@/components/ui/button'
 import { autoCropImage } from '@/lib/image-cropper'
 import { changeFileExtension } from '@/lib/image-converter'
-import { createZip, downloadBlob } from '@/lib/zip-utils'
+import { deliverResults } from '@/lib/workspace'
+import type { ApplyResult } from '@/lib/workspace'
 
 interface CropActionsProps {
   images: Array<ImageFile>
   outputFormat: CropOutputFormat
   jpgBackgroundColor: string
   onClear: () => void
+  onApply?: (results: Array<ApplyResult>) => void | Promise<void>
 }
 
 export function CropActions({
@@ -19,6 +21,7 @@ export function CropActions({
   outputFormat,
   jpgBackgroundColor,
   onClear,
+  onApply,
 }: CropActionsProps) {
   const [isCropping, setIsCropping] = useState(false)
 
@@ -28,7 +31,7 @@ export function CropActions({
     setIsCropping(true)
 
     try {
-      const croppedFiles: Array<{ name: string; blob: Blob }> = []
+      const croppedFiles: Array<ApplyResult> = []
 
       for (const image of images) {
         const blob = await autoCropImage(
@@ -37,19 +40,14 @@ export function CropActions({
           outputFormat === 'jpg' ? jpgBackgroundColor : undefined,
         )
         const newFilename = changeFileExtension(image.file.name, outputFormat)
-        croppedFiles.push({ name: newFilename, blob })
+        croppedFiles.push({ id: image.id, name: newFilename, blob })
       }
 
-      if (croppedFiles.length === 1) {
-        // Single file download
-        downloadBlob(croppedFiles[0].blob, croppedFiles[0].name)
-      } else {
-        // Multiple files - create ZIP
-        const zipBlob = await createZip(croppedFiles)
-        downloadBlob(zipBlob, 'cropped-images.zip')
-      }
-
-      onClear()
+      await deliverResults(croppedFiles, {
+        zipName: 'cropped-images.zip',
+        onApply,
+        onClear,
+      })
     } catch (error) {
       console.error('Cropping error:', error)
       alert('An error occurred during cropping. Please try again.')
@@ -74,19 +72,21 @@ export function CropActions({
         ) : (
           <>
             <Download className="mr-2 size-4" />
-            Crop & Download{' '}
-            {images.length > 1 ? `(${images.length} files)` : ''}
+            {onApply ? 'Apply' : 'Crop & Download'}{' '}
+            {!onApply && images.length > 1 ? `(${images.length} files)` : ''}
           </>
         )}
       </Button>
-      <Button
-        onClick={onClear}
-        variant="outline"
-        size="lg"
-        disabled={isCropping || images.length === 0}
-      >
-        Clear
-      </Button>
+      {onApply ? null : (
+        <Button
+          onClick={onClear}
+          variant="outline"
+          size="lg"
+          disabled={isCropping || images.length === 0}
+        >
+          Clear
+        </Button>
+      )}
     </div>
   )
 }

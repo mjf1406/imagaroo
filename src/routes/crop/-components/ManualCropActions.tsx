@@ -5,7 +5,8 @@ import type { CropOutputFormat, CropRect } from '@/lib/image-cropper'
 import { Button } from '@/components/ui/button'
 import { cropImageToRect } from '@/lib/image-cropper'
 import { changeFileExtension } from '@/lib/image-converter'
-import { downloadBlob } from '@/lib/zip-utils'
+import { deliverResults } from '@/lib/workspace'
+import type { ApplyResult } from '@/lib/workspace'
 
 interface ManualCropActionsProps {
   image: ImageFile | null
@@ -13,6 +14,7 @@ interface ManualCropActionsProps {
   outputFormat: CropOutputFormat
   jpgBackgroundColor: string
   onClear: () => void
+  onApply?: (results: Array<ApplyResult>) => void | Promise<void>
 }
 
 export function ManualCropActions({
@@ -21,6 +23,7 @@ export function ManualCropActions({
   outputFormat,
   jpgBackgroundColor,
   onClear,
+  onApply,
 }: ManualCropActionsProps) {
   const [isCropping, setIsCropping] = useState(false)
 
@@ -39,8 +42,11 @@ export function ManualCropActions({
         outputFormat === 'jpg' ? jpgBackgroundColor : undefined,
       )
       const newFilename = changeFileExtension(image.file.name, outputFormat)
-      downloadBlob(blob, newFilename)
-      onClear()
+      await deliverResults([{ id: image.id, name: newFilename, blob }], {
+        zipName: 'cropped-images.zip',
+        onApply,
+        onClear,
+      })
     } catch (error) {
       console.error('Cropping error:', error)
       alert('An error occurred during cropping. Please try again.')
@@ -65,18 +71,20 @@ export function ManualCropActions({
         ) : (
           <>
             <Download className="mr-2 size-4" />
-            Crop & Download
+            {onApply ? 'Apply' : 'Crop & Download'}
           </>
         )}
       </Button>
-      <Button
-        onClick={onClear}
-        variant="outline"
-        size="lg"
-        disabled={isCropping || !image}
-      >
-        Clear
-      </Button>
+      {onApply ? null : (
+        <Button
+          onClick={onClear}
+          variant="outline"
+          size="lg"
+          disabled={isCropping || !image}
+        >
+          Clear
+        </Button>
+      )}
     </div>
   )
 }

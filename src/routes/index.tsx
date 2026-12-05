@@ -1,192 +1,150 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import {
-  Eraser,
-  ImageIcon,
-  LayoutGrid,
-  Lightbulb,
-  Minimize2,
-  Scissors,
-  Sparkles,
-} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { HERO_TOOL_IDS, TOOLS, toolById } from '@/lib/tools'
+import type { Tool } from '@/lib/tools'
+import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/')({
   component: HomePage,
 })
 
-function HomePage() {
+const fanLinkClass =
+  'rounded-lg outline-none transition-transform hover:z-20 hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+
+const STEPS = [
+  {
+    title: 'Add images',
+    body: 'Drop one image or a whole batch. Files stay in this browser.',
+  },
+  {
+    title: 'Use any tool',
+    body: 'Convert, crop, remove the background, redact, resize, spotlight, or print a poster.',
+  },
+  {
+    title: 'Download',
+    body: 'Apply a step, then run another on the result. Download one file or a ZIP.',
+  },
+]
+
+function SampleCard({
+  accent,
+  title,
+  icon: Icon,
+}: {
+  accent: string
+  title: string
+  icon: LucideIcon
+}) {
   return (
-    <div className="container mx-auto p-4 max-w-6xl">
-      <div className="text-center mb-12 mt-8">
-        <h1 className="text-4xl font-bold mb-4">Image Tools</h1>
-        <p className="text-muted-foreground text-lg">
-          Convert and transform your images with ease
-        </p>
-      </div>
+    <article className="flex w-[clamp(5.75rem,22vw,10.5rem)] flex-col gap-2 rounded-xl border border-border bg-card p-3 shadow-xl sm:p-4">
+      <span className="h-1.5 w-8 rounded-full" style={{ background: accent }} />
+      <Icon aria-hidden className="size-4" />
+      <p className="text-sm font-semibold">{title}</p>
+    </article>
+  )
+}
 
-      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <Card className="hover:shadow-lg transition-shadow">
-          <CardHeader>
-            <div className="flex items-center gap-3 mb-2">
-              <div className="rounded-lg bg-primary/10 p-2">
-                <ImageIcon className="size-6 text-primary" />
-              </div>
-              <CardTitle className="text-2xl">Convert</CardTitle>
-            </div>
-            <CardDescription>
-              Convert images between different formats (JPG, PNG, WEBP).
-              Supports bulk conversion with automatic ZIP download.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link to="/convert">
-              <Button className="w-full" size="lg">
-                Open Converter
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
+function ToolLink({ tool }: { tool: Tool }) {
+  const Icon = tool.icon
+  return (
+    <Link
+      to={tool.path}
+      className="group flex flex-col gap-3 rounded-xl border border-border bg-card p-5 outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span
+        className="h-1.5 w-10 rounded-full"
+        style={{ background: tool.accent }}
+      />
+      <span className="flex items-center gap-2 text-lg font-semibold">
+        <Icon aria-hidden className="size-4" />
+        {tool.title}
+      </span>
+      <span className="text-sm text-muted-foreground">{tool.body}</span>
+    </Link>
+  )
+}
 
-        <Card className="hover:shadow-lg transition-shadow">
-          <CardHeader>
-            <div className="flex items-center gap-3 mb-2">
-              <div className="rounded-lg bg-primary/10 p-2">
-                <Scissors className="size-6 text-primary" />
-              </div>
-              <CardTitle className="text-2xl">Crop</CardTitle>
-            </div>
-            <CardDescription>
-              Automatically crop images by detecting content boundaries, or
-              manually draw a crop region on a single image.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link to="/crop">
-              <Button className="w-full" size="lg">
-                Open Cropper
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
+function HomePage() {
+  const fan = HERO_TOOL_IDS.map((id) => toolById(id))
 
-        <Card className="hover:shadow-lg transition-shadow">
-          <CardHeader>
-            <div className="flex items-center gap-3 mb-2">
-              <div className="rounded-lg bg-primary/10 p-2">
-                <Eraser className="size-6 text-primary" />
-              </div>
-              <CardTitle className="text-2xl">Remove Background</CardTitle>
-            </div>
-            <CardDescription>
-              Remove backgrounds in your browser. Standard works on most
-              devices; Quality uses a larger model when WebGPU is available.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link to="/remove">
-              <Button className="w-full" size="lg">
-                Open Remover
+  return (
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-14 px-4 py-10 sm:px-6 sm:py-14">
+      <section className="relative overflow-hidden rounded-3xl border border-border bg-muted/40 px-5 py-10 sm:px-10 sm:py-14">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-16 -right-10 size-64 rounded-full bg-[radial-gradient(circle,rgba(196,71,50,0.22),transparent_68%)]"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -bottom-20 left-10 size-64 rounded-full bg-[radial-gradient(circle,rgba(61,108,181,0.18),transparent_70%)]"
+        />
+        <div className="relative grid items-center gap-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 max-w-xl flex-col gap-5">
+            <p className="text-xs font-semibold tracking-[0.16em] text-muted-foreground uppercase">
+              All-in-one editor
+            </p>
+            <h1 className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+              Every image tool in one place
+            </h1>
+            <p className="text-base text-muted-foreground">
+              Run every tool on the same images. Each result becomes the input
+              for the next step.
+            </p>
+            <div>
+              <Button size="lg" asChild>
+                <Link to="/transform">Open Transform</Link>
               </Button>
-            </Link>
-          </CardContent>
-        </Card>
+            </div>
+          </div>
+          <div className="mx-auto min-w-0">
+            <div className="flex items-end justify-center px-1">
+              {fan.map((tool, index) => (
+                <Link
+                  key={tool.id}
+                  to="/transform"
+                  className={cn(
+                    fanLinkClass,
+                    index === 0 && 'relative origin-bottom -rotate-6',
+                    index === 1 && 'relative z-10 -mx-3 origin-bottom sm:-mx-4',
+                    index === 2 && 'relative origin-bottom rotate-6',
+                  )}
+                >
+                  <SampleCard
+                    accent={tool.accent}
+                    title={tool.title}
+                    icon={tool.icon}
+                  />
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
 
-        <Card className="hover:shadow-lg transition-shadow">
-          <CardHeader>
-            <div className="flex items-center gap-3 mb-2">
-              <div className="rounded-lg bg-primary/10 p-2">
-                <Minimize2 className="size-6 text-primary" />
-              </div>
-              <CardTitle className="text-2xl">Reduce</CardTitle>
-            </div>
-            <CardDescription>
-              Resize images to reduce file size and resolution. Adjust
-              dimensions while maintaining aspect ratio.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link to="/reduce">
-              <Button className="w-full" size="lg">
-                Open Reducer
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
+      <section className="flex flex-col gap-5">
+        <h2 className="text-2xl font-semibold">Single tools</h2>
+        <div className="grid gap-4 md:grid-cols-3">
+          {TOOLS.map((tool) => (
+            <ToolLink key={tool.id} tool={tool} />
+          ))}
+        </div>
+      </section>
 
-        <Card className="hover:shadow-lg transition-shadow">
-          <CardHeader>
-            <div className="flex items-center gap-3 mb-2">
-              <div className="rounded-lg bg-primary/10 p-2">
-                <Lightbulb className="size-6 text-primary" />
-              </div>
-              <CardTitle className="text-2xl">Spotlight</CardTitle>
-            </div>
-            <CardDescription>
-              Draw rectangles or ellipses, add an optional magnifier inset zoom,
-              and darken or blur the rest of the image.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link to="/spotlight">
-              <Button className="w-full" size="lg">
-                Open Spotlight
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-
-        <Card className="hover:shadow-lg transition-shadow">
-          <CardHeader>
-            <div className="flex items-center gap-3 mb-2">
-              <div className="rounded-lg bg-primary/10 p-2">
-                <Sparkles className="size-6 text-primary" />
-              </div>
-              <CardTitle className="text-2xl">Transform</CardTitle>
-            </div>
-            <CardDescription>
-              Crop, remove backgrounds, and reduce images all at once. Switch
-              between modes with a single toggle.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link to="/transform">
-              <Button className="w-full" size="lg">
-                Open Transformer
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-
-        <Card className="hover:shadow-lg transition-shadow">
-          <CardHeader>
-            <div className="flex items-center gap-3 mb-2">
-              <div className="rounded-lg bg-primary/10 p-2">
-                <LayoutGrid className="size-6 text-primary" />
-              </div>
-              <CardTitle className="text-2xl">Poster</CardTitle>
-            </div>
-            <CardDescription>
-              Split an image across multiple pages to print and assemble into a
-              poster. Supports A4, A3, and Letter with PDF output.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link to="/poster">
-              <Button className="w-full" size="lg">
-                Open Poster
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+      <section>
+        <ol className="grid gap-8 border-t border-border pt-8 sm:grid-cols-3">
+          {STEPS.map((step, index) => (
+            <li key={step.title} className="flex flex-col gap-2">
+              <span className="text-sm font-semibold text-muted-foreground">
+                0{index + 1}
+              </span>
+              <h2 className="text-xl font-semibold">{step.title}</h2>
+              <p className="text-sm text-muted-foreground">{step.body}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </main>
   )
 }

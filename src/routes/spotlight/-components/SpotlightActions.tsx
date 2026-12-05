@@ -19,6 +19,8 @@ import {
 import { exportSpotlight } from '@/lib/image-spotlight'
 import { Button } from '@/components/ui/button'
 import { downloadBlob } from '@/lib/zip-utils'
+import { deliverResults } from '@/lib/workspace'
+import type { ApplyResult } from '@/lib/workspace'
 
 function spotlightFilename(
   originalName: string,
@@ -61,6 +63,7 @@ interface SpotlightActionsProps {
   onClearShapes: () => void
   onClearMagnifier: () => void
   onClearAll: () => void
+  onApply?: (results: Array<ApplyResult>) => void | Promise<void>
 }
 
 export function SpotlightActions({
@@ -81,6 +84,7 @@ export function SpotlightActions({
   onClearShapes,
   onClearMagnifier,
   onClearAll,
+  onApply,
 }: SpotlightActionsProps) {
   const [isExporting, setIsExporting] = useState(false)
   const [isExportingAnimation, setIsExportingAnimation] = useState(false)
@@ -110,7 +114,20 @@ export function SpotlightActions({
         quality: 0.92,
       })
 
-      downloadBlob(blob, spotlightFilename(image.file.name, outputFormat))
+      await deliverResults(
+        [
+          {
+            id: image.id,
+            blob,
+            name: spotlightFilename(image.file.name, outputFormat),
+          },
+        ],
+        {
+          zipName: 'spotlight-images.zip',
+          onApply,
+          onClear: () => {},
+        },
+      )
     } catch (e) {
       console.error(e)
       alert('Export failed. Please try again.')
@@ -180,7 +197,7 @@ export function SpotlightActions({
         ) : (
           <>
             <Download className="mr-2 size-4" />
-            Export
+            {onApply ? 'Apply' : 'Export'}
           </>
         )}
       </Button>
